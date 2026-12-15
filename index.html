@@ -1,0 +1,1648 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Multitrack PWA" />
+  <meta name="description" content="Estúdio Multitrack PWA com telas divididas, separação de instrumentos, notas musicais por tom e exportação em MP3." />
+
+  <title>Estúdio Multitrack PWA — Faixas, Tom, Notas &amp; MP3</title>
+
+  <!-- Fontes Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- LameJS para codificação MP3 local no navegador -->
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#090d16',
+              surface: '#101726',
+              card: '#162033',
+              border: '#25324b',
+              mint: '#3be36d',
+              cyan: '#22d3ee',
+              violet: '#8b5cf6',
+              amber: '#f59e0b',
+              rose: '#f43f5e'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior: none;
+    }
+
+    /* Sliders customizados de volume e timeline */
+    input[type="range"].fader-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #28354d;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].fader-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"].fader-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #e2e8f0;
+    }
+
+    input[type="range"].fader-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #25324b;
+      border-radius: 999px;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="h-dvh w-full flex flex-col overflow-hidden bg-studio-bg text-slate-100">
+
+  <!-- Container de Notificações (Substitui alert/confirm) -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- =======================================================================
+       MENU SUPERIOR FIXO (Título, Tom Ativo com Mudança Dinâmica, BPM, Tempo, PWA)
+       ======================================================================= -->
+  <header class="bg-studio-surface/95 backdrop-blur-md border-b border-studio-border px-3 sm:px-5 py-2.5 shrink-0 z-30">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <!-- Info da Música & Indicador de Tom/Nota no Menu Superior -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/25 to-cyan-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="header-song-title" class="font-bold text-sm sm:text-base text-white truncate">DEUS DA FORÇA — AO VIVO</h1>
+          </div>
+
+          <!-- Linha de Metadados + Badge de Tom/Nota que muda ao trocar de tom -->
+          <div class="flex items-center gap-2 text-xs font-mono mt-0.5 flex-wrap">
+            <span id="header-bpm" class="text-slate-400">107 BPM</span>
+            <span class="text-slate-600">•</span>
+            <span id="header-time" class="text-slate-300">0:00 / 0:24</span>
+
+            <!-- Destaque Principal no Menu Superior: Nota / Tom Atual -->
+            <button id="header-key-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-extrabold text-xs transition cursor-pointer hover:bg-emerald-500/30" title="Tom atual (clique para alternar ou abrir Funções)">
+              <span>♪</span>
+              <span id="header-active-key">Am</span>
+              <span class="text-[10px] text-emerald-200/80 font-semibold" id="header-active-scale-note">(Lá / A)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ações Rápidas do Topo: Galeria, Instalar PWA e Exportar MP3 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <label for="gallery-file-input" class="px-2.5 py-2 rounded-xl bg-studio-card hover:bg-slate-700 border border-studio-border text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer transition" title="Buscar música da galeria do celular">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <span class="hidden sm:inline">Galeria</span>
+        </label>
+        <input id="gallery-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" class="hidden" />
+
+        <button id="btn-install-pwa" class="hidden px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 text-xs font-bold cursor-pointer transition">
+          Instalar
+        </button>
+
+        <button id="btn-header-export-mp3" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 shadow-md shadow-emerald-500/20 cursor-pointer transition" title="Baixar áudio editado em MP3">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>MP3</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       SELETOR DE TELAS DIVIDIDAS (3 Telas Claras: Faixas & Notas | Funções & MP3 | Cifra)
+       ======================================================================= -->
+  <nav class="bg-[#0c111b] border-b border-studio-border px-3 py-1.5 shrink-0 z-20">
+    <div class="max-w-5xl mx-auto grid grid-cols-3 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border/80">
+      <button data-screen="studio" class="screen-tab-btn py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-500 text-slate-950 shadow transition cursor-pointer">
+        <span>🎛️</span>
+        <span>Faixas &amp; Notas</span>
+      </button>
+
+      <button data-screen="functions" class="screen-tab-btn py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-300 hover:text-white transition cursor-pointer">
+        <span>⚙️</span>
+        <span>Funções &amp; MP3</span>
+      </button>
+
+      <button data-screen="chords" class="screen-tab-btn py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-300 hover:text-white transition cursor-pointer">
+        <span>🎼</span>
+        <span>Cifra &amp; Tons</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- =======================================================================
+       ÁREA DE CONTEÚDO PRINCIPAL (TELAS DIVIDIDAS)
+       ======================================================================= -->
+  <main class="flex-1 overflow-y-auto px-3 sm:px-5 py-3 pb-28">
+    <div class="max-w-5xl mx-auto">
+
+      <!-- =====================================================================
+           TELA 1: ESTÚDIO / FAIXAS + NOTAS MUSICAIS AGRUPADAS NA MESMA TELA
+           ===================================================================== -->
+      <section id="screen-studio" class="app-screen space-y-3">
+
+        <!-- AGRUPAMENTO DE NOTAS MUSICAIS DO TOM ATUAL (Mesma tela do mostrador de faixas) -->
+        <div class="bg-studio-surface border border-studio-border rounded-2xl p-3 sm:p-4 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-studio-border/80">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white">
+                Notas Musicais do Tom Atual
+              </h2>
+              <span id="studio-key-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono text-xs font-bold">
+                Tom: Am
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+              <span>Seção:</span>
+              <span id="studio-section-name" class="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30 font-bold">INTRO / AM</span>
+            </div>
+          </div>
+
+          <!-- Nota Principal Fixa Enquanto Não Muda de Tom + Escala/Acordes Agrupados -->
+          <div class="mt-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <!-- Nota Tônica / Nota Ativa Estável do Tom -->
+            <div class="md:col-span-4 bg-studio-bg border border-emerald-500/30 rounded-xl p-3 flex items-center justify-between">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Nota Principal (Tom)</div>
+                <div id="grouped-tonic-note" class="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-400 mt-0.5">A</div>
+                <div id="grouped-tonic-desc" class="text-[11px] text-slate-400">Mantida até mudança de tom</div>
+              </div>
+              <div class="text-right font-mono">
+                <div class="text-[10px] text-slate-500">Frequência</div>
+                <div id="grouped-tonic-hz" class="text-xs font-bold text-cyan-300">220.0 Hz</div>
+              </div>
+            </div>
+
+            <!-- Grupo de Notas da Tonalidade Atual (Fica estável enquanto não muda de tom) -->
+            <div class="md:col-span-8 bg-studio-bg border border-studio-border rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold text-slate-300">Notas Agrupadas da Tonalidade</span>
+                <span class="text-[10px] font-mono text-slate-400">Toque para prévia</span>
+              </div>
+              <div id="grouped-notes-container" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                <!-- Preenchido via JS conforme o tom atual -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MOSTRADOR DAS 7 FAIXAS DE ÁUDIO + ALTERNÂNCIA MIXER / ONDAS -->
+        <div class="bg-studio-surface border border-studio-border rounded-2xl overflow-hidden shadow-lg">
+          <!-- Barra Superior do Mostrador de Faixas -->
+          <div class="px-3.5 py-2.5 bg-[#0d1320] border-b border-studio-border flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-sm text-white">Faixas</span>
+              <span class="text-xs text-slate-400 font-mono">7 faixas</span>
+              <button id="btn-unmute-all" class="w-6 h-6 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center cursor-pointer transition" title="Desmutar todas">M</button>
+              <button id="btn-unsolo-all" class="w-6 h-6 rounded-full bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-bold flex items-center justify-center cursor-pointer transition" title="Limpar Solo">S</button>
+            </div>
+
+            <!-- Botão Alternar Mixer <-> Ondas Coloridas -->
+            <div class="flex items-center gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border">
+              <button id="btn-mode-mixer" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white cursor-pointer transition">
+                Mixer
+              </button>
+              <button id="btn-mode-waves" class="px-3 py-1 rounded-lg text-xs font-semibold text-emerald-400 hover:text-white cursor-pointer transition">
+                Ondas Coloridas
+              </button>
+            </div>
+          </div>
+
+          <!-- SUB-VISÃO A: MIXER (7 Faixas com M, S, Volume e Nota do Tom) -->
+          <div id="studio-mixer-list" class="divide-y divide-studio-border/70">
+            <!-- Gerado via JS -->
+          </div>
+
+          <!-- SUB-VISÃO B: ONDAS COLORIDAS (Click, Guia Roxa, Vocais, Bateria, Baixo, Guitarras, Outro) -->
+          <div id="studio-waves-list" class="hidden flex-col divide-y divide-black/50">
+            <!-- Régua de Compassos & Acordes -->
+            <div class="bg-[#0a0f18] px-3 py-2 border-b border-studio-border/60">
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-bold">4/4</span>
+                <div class="flex gap-4 sm:gap-7">
+                  <span>1</span><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span><span>25</span><span>29</span>
+                </div>
+              </div>
+              <div id="waves-chord-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <!-- Preenchido via JS -->
+              </div>
+            </div>
+
+            <!-- Faixa Guia em Destaque Roxo (VERSO / INTRO / PT-BR) -->
+            <div class="bg-[#6d4aff] px-3 py-2.5 text-white">
+              <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                <span>Guia</span>
+                <span class="text-[10px] bg-black/25 px-2 py-0.5 rounded font-mono">🌐 PT-BR</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                <div class="bg-[#5633e6] border border-white/20 rounded-lg px-2 py-1 truncate">VERSO ▾</div>
+                <div class="bg-[#5633e6] border border-white/20 rounded-lg px-2 py-1 truncate">INTRO ▾</div>
+                <div class="bg-[#5633e6] border border-white/20 rounded-lg px-2 py-1 truncate">REFRÃO ▾</div>
+              </div>
+            </div>
+
+            <!-- Canvas de Ondas das Faixas Instrumentais -->
+            <div id="colored-wave-tracks" class="divide-y divide-black/40">
+              <!-- Gerado via JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           TELA 2: MENU DE FUNÇÕES, TONALIDADE (MUDANÇA DE TOM) & EXPORTAR MP3
+           ===================================================================== -->
+      <section id="screen-functions" class="app-screen hidden space-y-4">
+
+        <!-- Card Destaque: Baixar / Exportar Áudio Editado em MP3 -->
+        <div class="bg-gradient-to-br from-emerald-950/80 via-studio-surface to-cyan-950/60 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                Exportação de Áudio
+              </span>
+              <h2 class="text-lg font-extrabold text-white mt-2">Baixar Áudio Editado em MP3</h2>
+              <p class="text-xs text-slate-300 mt-1">
+                Renderiza a mixagem atual (volumes, Mute/Solo, tom e metrônomo) em arquivo <strong>MP3 (192 kbps)</strong> diretamente no seu dispositivo.
+              </p>
+            </div>
+
+            <button id="btn-functions-export-mp3" class="px-5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-98 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 shrink-0 cursor-pointer transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span id="export-mp3-label">Baixar MP3 Agora</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Card: Mudança de Tom / Tonalidade (Atualiza Menu Superior e Notas Agrupadas) -->
+        <div class="bg-studio-surface border border-studio-border rounded-2xl p-4 shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">Tom da Música &amp; Mudança de Tonalidade</h3>
+              <p class="text-xs text-slate-400">Ao mudar o tom, o menu superior e as notas agrupadas mudam imediatamente.</p>
+            </div>
+            <span id="fn-current-key-badge" class="font-mono text-sm font-extrabold px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              Am
+            </span>
+          </div>
+
+          <div class="grid grid-cols-4 sm:grid-cols-6 gap-2" id="key-selector-grid">
+            <!-- Botões de tons gerados via JS -->
+          </div>
+        </div>
+
+        <!-- Card: Galeria do Celular, BPM / Tap Tempo & Metrônomo Click -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Galeria & BPM -->
+          <div class="bg-studio-surface border border-studio-border rounded-2xl p-4 shadow-lg space-y-3">
+            <h3 class="text-sm font-bold text-white">Áudio da Galeria &amp; Andamento (BPM)</h3>
+
+            <label for="gallery-file-input" class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+              <span>📂</span>
+              <span>Buscar Música da Galeria do Celular</span>
+            </label>
+
+            <button id="btn-load-demo-song" class="w-full py-2.5 px-4 rounded-xl bg-studio-card hover:bg-slate-700 border border-studio-border text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+              <span>🎵</span>
+              <span>Carregar Demo com Mudanças de Tom (Am → Dm7 → F → E7)</span>
+            </button>
+
+            <div class="pt-1 flex items-center gap-2">
+              <div class="flex-1">
+                <label for="input-bpm-value" class="block text-[11px] text-slate-400 mb-1">BPM Atual</label>
+                <input id="input-bpm-value" type="number" min="45" max="240" value="107" class="w-full bg-studio-bg border border-studio-border rounded-xl px-3 py-2 font-mono text-sm text-white" />
+              </div>
+              <button id="btn-tap-tempo" class="mt-5 px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 font-mono text-xs font-bold cursor-pointer transition">
+                TAP
+              </button>
+            </div>
+          </div>
+
+          <!-- Metrônomo Click & Velocidade -->
+          <div class="bg-studio-surface border border-studio-border rounded-2xl p-4 shadow-lg space-y-3">
+            <h3 class="text-sm font-bold text-white">Metrônomo Click &amp; Velocidade</h3>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-400">Som do Click:</span>
+              <div class="flex gap-1.5">
+                <button data-click-type="Cowbell" class="click-type-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 cursor-pointer">Cowbell</button>
+                <button data-click-type="Woodblock" class="click-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-studio-bg text-slate-300 border border-studio-border cursor-pointer">Woodblock</button>
+                <button data-click-type="Beep" class="click-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-studio-bg text-slate-300 border border-studio-border cursor-pointer">Beep</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-400">Subdivisão:</span>
+              <div class="flex gap-1.5">
+                <button data-click-spd="0.5" class="click-spd-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-studio-bg text-slate-300 border border-studio-border cursor-pointer">0.5x</button>
+                <button data-click-spd="1" class="click-spd-btn px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-200 text-slate-950 cursor-pointer">1x</button>
+                <button data-click-spd="2" class="click-spd-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-studio-bg text-slate-300 border border-studio-border cursor-pointer">2x</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs text-slate-400">Acento no 1º tempo:</span>
+              <button id="btn-toggle-accent" class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 cursor-pointer">
+                Acento Ativo
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           TELA 3: CIFRA & NOTAS POR TOM / SEÇÃO
+           ===================================================================== -->
+      <section id="screen-chords" class="app-screen hidden space-y-3">
+        <div class="bg-studio-surface border border-studio-border rounded-2xl p-4 shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-white">Cifra &amp; Notas Agrupadas por Tom</h2>
+              <p class="text-xs text-slate-400">A nota ativa só muda quando a música ou o seletor passa para outro tom.</p>
+            </div>
+            <button id="btn-copy-chord-sheet" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 text-xs font-bold cursor-pointer transition">
+              Copiar Cifra
+            </button>
+          </div>
+
+          <div id="sections-chord-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- =======================================================================
+       BARRA INFERIOR FIXA DE TRANSPORTE (Play/Pause Verde, Loop, Scrubber)
+       ======================================================================= -->
+  <footer class="fixed bottom-0 inset-x-0 bg-studio-surface/95 backdrop-blur-md border-t border-studio-border px-3 sm:px-5 pt-2 pb-3 z-30">
+    <div class="max-w-5xl mx-auto">
+      <!-- Barra de Progresso -->
+      <div class="flex items-center gap-2.5 mb-2">
+        <span id="scrubber-current" class="font-mono text-[11px] text-slate-300 w-10">0:00</span>
+        <input id="audio-scrubber" type="range" min="0" max="1000" value="0" class="fader-slider flex-1" />
+        <span id="scrubber-total" class="font-mono text-[11px] text-slate-400 w-10 text-right">0:24</span>
+      </div>
+
+      <!-- Botões de Transporte -->
+      <div class="flex items-center justify-between max-w-md mx-auto">
+        <button id="btn-transport-loop" class="p-2.5 rounded-xl text-emerald-400 hover:bg-studio-card cursor-pointer transition" title="Repetir em Loop">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <button id="btn-transport-prev" class="p-2.5 rounded-xl text-slate-200 hover:bg-studio-card cursor-pointer transition" title="Voltar ao Início">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+          </svg>
+        </button>
+
+        <!-- Botão Play/Pause Verde Central -->
+        <button id="btn-transport-play" class="w-14 h-14 rounded-full bg-studio-mint hover:bg-emerald-300 active:scale-95 text-slate-950 flex items-center justify-center shadow-lg shadow-emerald-500/30 cursor-pointer transition">
+          <svg id="play-svg" class="w-7 h-7 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <svg id="pause-svg" class="w-7 h-7 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+          </svg>
+        </button>
+
+        <button id="btn-transport-next" class="p-2.5 rounded-xl text-slate-200 hover:bg-studio-card cursor-pointer transition" title="Avançar 4s">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
+          </svg>
+        </button>
+
+        <button id="btn-transport-fn" class="p-2.5 rounded-xl text-cyan-400 hover:bg-studio-card cursor-pointer transition" title="Ir para Funções & MP3">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =======================================================================
+       JAVASCRIPT: PWA, TONS/NOTAS, MULTITRACK DSP & EXPORTAÇÃO MP3
+       ======================================================================= -->
+  <script>
+    /**
+     * 1. PWA: ÍCONE SVG, MANIFEST DINÂMICO E SERVICE WORKER
+     */
+    (function initPWA() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="112" fill="#090d16"/>
+          <circle cx="256" cy="256" r="184" fill="#3be36d" fill-opacity="0.16" stroke="#3be36d" stroke-width="20"/>
+          <path d="M214 176v160l132-80z" fill="#3be36d"/>
+        </svg>`;
+        const iconUri = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+
+        const appleTouch = document.createElement('link');
+        appleTouch.rel = 'apple-touch-icon';
+        appleTouch.href = iconUri;
+        document.head.appendChild(appleTouch);
+
+        const manifestData = {
+          name: 'Estúdio Multitrack PWA',
+          short_name: 'Multitrack',
+          description: 'Estúdio Multitrack com telas divididas, notas musicais por tom e exportação MP3',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#090d16',
+          theme_color: '#090d16',
+          icons: [
+            { src: iconUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUri, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+          const swScript = `
+            const CACHE_NAME = 'multitrack-studio-v2';
+            self.addEventListener('install', (event) => {
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (event) => {
+              event.respondWith(
+                fetch(event.request).catch(() => caches.match(event.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swScript], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (err) {
+        console.warn('PWA init fallback:', err);
+      }
+    })();
+
+    let deferredPwaPrompt = null;
+    const btnInstallPwa = document.getElementById('btn-install-pwa');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      btnInstallPwa.classList.remove('hidden');
+    });
+    btnInstallPwa.addEventListener('click', async () => {
+      if (!deferredPwaPrompt) return;
+      deferredPwaPrompt.prompt();
+      const res = await deferredPwaPrompt.userChoice;
+      if (res.outcome === 'accepted') {
+        btnInstallPwa.classList.add('hidden');
+        showToast('Aplicativo instalado na tela inicial!', 'success');
+      }
+      deferredPwaPrompt = null;
+    });
+
+    /**
+     * 2. UTILITÁRIOS DE UI E TOASTS
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const palette = {
+        info: 'bg-studio-card/95 border-cyan-500/50 text-cyan-100',
+        success: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-400/60 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+      };
+      el.className = `px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur transition-all duration-300 ${palette[type] || palette.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 280);
+      }, 2800);
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    /**
+     * 3. TABELA DE TONS E NOTAS MUSICAIS AGRUPADAS
+     * Regra: A nota exibida permanece fixa enquanto a música não muda de tom.
+     * Ao mudar de tom, muda no menu superior e no agrupamento de notas.
+     */
+    const KEY_PROFILES = {
+      'Am': {
+        key: 'Am',
+        tonicNote: 'A',
+        labelPt: 'Lá Menor',
+        hz: 220.0,
+        notes: ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
+        chords: ['Am', 'Dm7', 'F', 'E7']
+      },
+      'C': {
+        key: 'C',
+        tonicNote: 'C',
+        labelPt: 'Dó Maior',
+        hz: 261.63,
+        notes: ['C', 'D', 'E', 'F', 'G', 'A', 'B'],
+        chords: ['C', 'Am', 'F', 'G']
+      },
+      'Dm7': {
+        key: 'Dm7',
+        tonicNote: 'D',
+        labelPt: 'Ré Menor 7',
+        hz: 293.66,
+        notes: ['D', 'E', 'F', 'G', 'A', 'B', 'C'],
+        chords: ['Dm7', 'Gm7', 'Bb', 'A7']
+      },
+      'F': {
+        key: 'F',
+        tonicNote: 'F',
+        labelPt: 'Fá Maior',
+        hz: 174.61,
+        notes: ['F', 'G', 'A', 'Bb', 'C', 'D', 'E'],
+        chords: ['F', 'Dm', 'Bb', 'C']
+      },
+      'G': {
+        key: 'G',
+        tonicNote: 'G',
+        labelPt: 'Sol Maior',
+        hz: 196.0,
+        notes: ['G', 'A', 'B', 'C', 'D', 'E', 'F#'],
+        chords: ['G', 'Em', 'C', 'D']
+      },
+      'Em': {
+        key: 'Em',
+        tonicNote: 'E',
+        labelPt: 'Mi Menor',
+        hz: 164.81,
+        notes: ['E', 'F#', 'G', 'A', 'B', 'C', 'D'],
+        chords: ['Em', 'Am', 'C', 'B7']
+      },
+      'D': {
+        key: 'D',
+        tonicNote: 'D',
+        labelPt: 'Ré Maior',
+        hz: 293.66,
+        notes: ['D', 'E', 'F#', 'G', 'A', 'B', 'C#'],
+        chords: ['D', 'Bm', 'G', 'A']
+      },
+      'E7': {
+        key: 'E7',
+        tonicNote: 'E',
+        labelPt: 'Mi com 7ª',
+        hz: 164.81,
+        notes: ['E', 'F#', 'G#', 'A', 'B', 'C#', 'D'],
+        chords: ['E7', 'Am', 'F#m7', 'B7']
+      }
+    };
+
+    // Trechos da música demo com mudanças de tom ao longo do tempo
+    const SONG_SEGMENTS = [
+      { startSec: 0,  endSec: 6,  section: 'INTRO',  key: 'Am' },
+      { startSec: 6,  endSec: 12, section: 'VERSO',  key: 'Dm7' },
+      { startSec: 12, endSec: 18, section: 'REFRÃO', key: 'F' },
+      { startSec: 18, endSec: 24, section: 'PONTE',  key: 'E7' }
+    ];
+
+    /**
+     * 4. AS 7 FAIXAS DO ESTÚDIO MULTITRACK
+     */
+    const TRACKS = [
+      { id: 'click',  name: 'Click',     color: '#94a3b8', waveBg: '#1b2230', volume: 85, muted: false, solo: false },
+      { id: 'guide',  name: 'Guia',      color: '#8b5cf6', waveBg: '#6d4aff', volume: 85, muted: false, solo: false },
+      { id: 'vocals', name: 'Vocais',    color: '#ef4444', waveBg: '#c81414', volume: 90, muted: false, solo: false },
+      { id: 'drums',  name: 'Bateria',   color: '#eab308', waveBg: '#d4a017', volume: 90, muted: false, solo: false },
+      { id: 'bass',   name: 'Baixo',     color: '#22c55e', waveBg: '#383d47', volume: 90, muted: false, solo: false },
+      { id: 'guitar', name: 'Guitarras', color: '#10b981', waveBg: '#15a34a', volume: 85, muted: false, solo: false },
+      { id: 'other',  name: 'Outro',     color: '#ec4899', waveBg: '#db1f7e', volume: 80, muted: false, solo: false }
+    ];
+
+    const state = {
+      activeScreen: 'studio', // 'studio' | 'functions' | 'chords'
+      trackViewMode: 'mixer', // 'mixer' | 'waves'
+      songTitle: 'SISTEMA   TECH',
+      bpm: 107,
+      currentKey: 'Am',
+      currentSection: 'INTRO',
+      audioCtx: null,
+      audioBuffer: null,
+      sourceNode: null,
+      stemGainNodes: {},
+      isPlaying: false,
+      isLooping: true,
+      startTime: 0,
+      pauseOffset: 0,
+      clickType: 'Cowbell',
+      clickSpeed: 1,
+      clickAccent: true,
+      clickTimer: null,
+      clickBeat: 0
+    };
+
+    /**
+     * 5. ATUALIZAÇÃO DO TOM E NOTAS AGRUPADAS (Só altera quando o tom muda)
+     */
+    function applyKeyChange(newKey, sectionLabel = null, notify = false) {
+      if (!KEY_PROFILES[newKey]) return;
+      const changed = state.currentKey !== newKey;
+      state.currentKey = newKey;
+      if (sectionLabel) state.currentSection = sectionLabel;
+
+      const profile = KEY_PROFILES[newKey];
+
+      // 1) Atualiza Menu Superior
+      document.getElementById('header-active-key').textContent = profile.key;
+      document.getElementById('header-active-scale-note').textContent = `(${profile.tonicNote} • ${profile.labelPt})`;
+      document.getElementById('fn-current-key-badge').textContent = profile.key;
+
+      // 2) Atualiza Painel de Notas Agrupadas na mesma tela das faixas
+      document.getElementById('studio-key-pill').textContent = `Tom: ${profile.key}`;
+      document.getElementById('studio-section-name').textContent = `${state.currentSection} / ${profile.key}`;
+      document.getElementById('grouped-tonic-note').textContent = profile.tonicNote;
+      document.getElementById('grouped-tonic-hz').textContent = `${profile.hz.toFixed(1)} Hz`;
+
+      // Renderiza grupo de notas da tonalidade atual
+      const notesBox = document.getElementById('grouped-notes-container');
+      notesBox.innerHTML = '';
+      profile.notes.forEach((note, idx) => {
+        const chip = document.createElement('button');
+        const isRoot = idx === 0;
+        chip.className = isRoot
+          ? 'px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-mono font-extrabold text-xs shrink-0 cursor-pointer transition'
+          : 'px-2.5 py-1.5 rounded-lg bg-studio-card hover:bg-slate-700 border border-studio-border text-slate-200 font-mono font-bold text-xs shrink-0 cursor-pointer transition';
+        chip.textContent = note;
+        chip.addEventListener('click', () => playReferenceNote(note, idx));
+        notesBox.appendChild(chip);
+      });
+
+      // 3) Atualiza badges de nota nas faixas do Mixer
+      TRACKS.forEach((tr) => {
+        const badge = document.getElementById(`track-key-badge-${tr.id}`);
+        if (badge) {
+          badge.textContent = tr.id === 'drums' ? 'Perc' : profile.tonicNote;
+        }
+      });
+
+      // 4) Atualiza botões de seleção de tom na tela de Funções
+      document.querySelectorAll('.key-choice-btn').forEach((btn) => {
+        const active = btn.dataset.key === newKey;
+        btn.className = active
+          ? 'key-choice-btn py-2 px-2 rounded-xl font-mono text-xs font-extrabold bg-emerald-500 text-slate-950 shadow cursor-pointer transition'
+          : 'key-choice-btn py-2 px-2 rounded-xl font-mono text-xs font-semibold bg-studio-bg hover:bg-slate-800 text-slate-300 border border-studio-border cursor-pointer transition';
+      });
+
+      renderChordsScreen();
+
+      if (changed && notify) {
+        showToast(`Tom alterado para ${profile.key} (${profile.labelPt}) — Nota base: ${profile.tonicNote}`, 'info');
+      }
+    }
+
+    function playReferenceNote(noteName, stepIndex) {
+      const ctx = ensureAudioContext();
+      const baseHz = KEY_PROFILES[state.currentKey]?.hz || 220;
+      const semitoneOffsets = [0, 2, 3, 5, 7, 8, 10];
+      const offset = semitoneOffsets[stepIndex % semitoneOffsets.length];
+      const freq = baseHz * Math.pow(2, offset / 12);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+
+      gain.gain.setValueAtTime(0.16, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.36);
+    }
+
+    /**
+     * 6. RENDERIZAÇÃO DAS TELAS DIVIDIDAS (Faixas & Notas | Funções & MP3 | Cifra)
+     */
+    function switchScreen(screenName) {
+      state.activeScreen = screenName;
+
+      document.querySelectorAll('.app-screen').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `screen-${screenName}`);
+      });
+
+      document.querySelectorAll('.screen-tab-btn').forEach((btn) => {
+        const isCurrent = btn.dataset.screen === screenName;
+        btn.className = isCurrent
+          ? 'screen-tab-btn py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-500 text-slate-950 shadow transition cursor-pointer'
+          : 'screen-tab-btn py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-300 hover:text-white transition cursor-pointer';
+      });
+
+      if (screenName === 'studio' && state.trackViewMode === 'waves') {
+        setTimeout(drawColoredWaves, 20);
+      }
+    }
+
+    function setTrackViewMode(mode) {
+      state.trackViewMode = mode;
+      const isMixer = mode === 'mixer';
+
+      document.getElementById('studio-mixer-list').classList.toggle('hidden', !isMixer);
+      document.getElementById('studio-waves-list').classList.toggle('hidden', isMixer);
+
+      document.getElementById('btn-mode-mixer').className = isMixer
+        ? 'px-3 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white cursor-pointer transition'
+        : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer transition';
+
+      document.getElementById('btn-mode-waves').className = !isMixer
+        ? 'px-3 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 cursor-pointer transition'
+        : 'px-3 py-1 rounded-lg text-xs font-semibold text-emerald-400 hover:text-white cursor-pointer transition';
+
+      if (!isMixer) {
+        setTimeout(drawColoredWaves, 20);
+      }
+    }
+
+    function renderMixerTracks() {
+      const list = document.getElementById('studio-mixer-list');
+      list.innerHTML = '';
+      const anySolo = TRACKS.some((t) => t.solo);
+      const tonicNote = KEY_PROFILES[state.currentKey]?.tonicNote || 'A';
+
+      TRACKS.forEach((tr) => {
+        const audible = anySolo ? tr.solo : !tr.muted;
+        const row = document.createElement('div');
+        row.className = `flex items-center gap-3 px-3.5 py-2.5 transition ${audible ? 'bg-studio-surface hover:bg-studio-card/70' : 'bg-[#0b0f18] opacity-60'}`;
+
+        row.innerHTML = `
+          <div class="w-1.5 h-10 rounded-full shrink-0" style="background-color: ${tr.color};"></div>
+
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-2">
+                <button data-mute="${tr.id}" class="w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center cursor-pointer transition ${tr.muted ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">M</button>
+                <button data-solo="${tr.id}" class="w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center cursor-pointer transition ${tr.solo ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">S</button>
+                <span class="font-bold text-sm text-white ml-0.5">${tr.name}</span>
+              </div>
+              <span id="vol-pct-${tr.id}" class="font-mono text-xs text-slate-400">${tr.volume}%</span>
+            </div>
+
+            <input type="range" min="0" max="100" value="${tr.volume}" data-vol="${tr.id}" class="fader-slider" />
+          </div>
+
+          <div id="track-key-badge-${tr.id}" class="w-8 h-8 rounded-full bg-studio-bg border border-studio-border flex items-center justify-center font-mono text-xs font-bold text-emerald-300 shrink-0">
+            ${tr.id === 'drums' ? 'Perc' : tonicNote}
+          </div>
+        `;
+
+        list.appendChild(row);
+      });
+
+      list.querySelectorAll('[data-mute]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tr = TRACKS.find((t) => t.id === btn.dataset.mute);
+          tr.muted = !tr.muted;
+          if (tr.muted) tr.solo = false;
+          renderMixerTracks();
+          syncAudioGains();
+        });
+      });
+
+      list.querySelectorAll('[data-solo]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tr = TRACKS.find((t) => t.id === btn.dataset.solo);
+          tr.solo = !tr.solo;
+          if (tr.solo) tr.muted = false;
+          renderMixerTracks();
+          syncAudioGains();
+        });
+      });
+
+      list.querySelectorAll('[data-vol]').forEach((slider) => {
+        slider.addEventListener('input', (e) => {
+          const tr = TRACKS.find((t) => t.id === slider.dataset.vol);
+          tr.volume = Number(e.target.value);
+          document.getElementById(`vol-pct-${tr.id}`).textContent = `${tr.volume}%`;
+          syncAudioGains();
+        });
+      });
+    }
+
+    function renderColoredWaves() {
+      const container = document.getElementById('colored-wave-tracks');
+      container.innerHTML = '';
+
+      // Barra de acordes na visão de ondas
+      const chordBar = document.getElementById('waves-chord-bar');
+      chordBar.innerHTML = '';
+      const chords = KEY_PROFILES[state.currentKey]?.chords || ['Am', 'Dm7', 'F', 'E7'];
+      chords.forEach((ch, idx) => {
+        const item = document.createElement('span');
+        item.className = idx === 0
+          ? 'px-2.5 py-0.5 rounded bg-slate-800 text-white font-mono text-xs font-extrabold border border-slate-600 shrink-0'
+          : 'px-2 py-0.5 rounded text-slate-400 font-mono text-xs font-bold shrink-0';
+        item.textContent = ch;
+        chordBar.appendChild(item);
+      });
+
+      const waveStems = TRACKS.filter((t) => t.id !== 'guide');
+      waveStems.forEach((tr) => {
+        const strip = document.createElement('div');
+        strip.className = 'px-3 py-2 cursor-pointer';
+        strip.style.backgroundColor = tr.waveBg;
+        strip.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-white drop-shadow">${tr.name}</span>
+            <span class="text-[10px] font-mono bg-black/35 text-white px-1.5 py-0.5 rounded">${tr.muted ? 'MUDO' : tr.volume + '%'}</span>
+          </div>
+          <canvas id="wave-canvas-${tr.id}" class="w-full h-10 block"></canvas>
+        `;
+        strip.addEventListener('click', (e) => {
+          if (!state.audioBuffer) return;
+          const rect = strip.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          seekAudio(ratio * state.audioBuffer.duration);
+        });
+        container.appendChild(strip);
+      });
+
+      drawColoredWaves();
+    }
+
+    function drawColoredWaves() {
+      if (!state.audioBuffer) return;
+      const samples = state.audioBuffer.getChannelData(0);
+
+      let progress = 0;
+      if (state.isPlaying && state.audioCtx) {
+        progress = ((state.audioCtx.currentTime - state.startTime) % state.audioBuffer.duration) / state.audioBuffer.duration;
+      } else {
+        progress = state.pauseOffset / state.audioBuffer.duration;
+      }
+
+      TRACKS.filter((t) => t.id !== 'guide').forEach((tr, sIdx) => {
+        const canvas = document.getElementById(`wave-canvas-${tr.id}`);
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const bars = 80;
+        const barW = canvas.width / bars;
+        const step = Math.floor(samples.length / bars);
+        const midY = canvas.height / 2;
+
+        for (let i = 0; i < bars; i++) {
+          let peak = 0;
+          const start = i * step;
+          for (let j = 0; j < step; j += 24) {
+            const v = Math.abs(samples[start + j] || 0);
+            if (v > peak) peak = v;
+          }
+          const mod = 0.45 + 0.55 * Math.abs(Math.sin(i * 0.35 * (sIdx + 1)));
+          const barH = Math.max(3 * dpr, peak * mod * canvas.height * 0.9);
+          ctx.fillStyle = (i / bars) <= progress ? '#ffffff' : 'rgba(255,255,255,0.65)';
+          ctx.fillRect(i * barW + 1, midY - barH / 2, Math.max(2, barW - 2.5), barH);
+        }
+
+        const px = progress * canvas.width;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, canvas.height);
+        ctx.stroke();
+      });
+    }
+
+    function renderKeySelectorGrid() {
+      const grid = document.getElementById('key-selector-grid');
+      grid.innerHTML = '';
+      Object.keys(KEY_PROFILES).forEach((keyName) => {
+        const btn = document.createElement('button');
+        btn.dataset.key = keyName;
+        btn.textContent = keyName;
+        btn.className = keyName === state.currentKey
+          ? 'key-choice-btn py-2 px-2 rounded-xl font-mono text-xs font-extrabold bg-emerald-500 text-slate-950 shadow cursor-pointer transition'
+          : 'key-choice-btn py-2 px-2 rounded-xl font-mono text-xs font-semibold bg-studio-bg hover:bg-slate-800 text-slate-300 border border-studio-border cursor-pointer transition';
+
+        btn.addEventListener('click', () => {
+          applyKeyChange(keyName, 'MANUAL', true);
+          renderMixerTracks();
+          if (state.trackViewMode === 'waves') renderColoredWaves();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderChordsScreen() {
+      const box = document.getElementById('sections-chord-list');
+      box.innerHTML = '';
+
+      SONG_SEGMENTS.forEach((seg) => {
+        const prof = KEY_PROFILES[seg.key];
+        const isCurrent = state.currentKey === seg.key;
+        const card = document.createElement('div');
+        card.className = isCurrent
+          ? 'p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-400/50 space-y-2'
+          : 'p-3.5 rounded-xl bg-studio-bg border border-studio-border space-y-2';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase text-violet-300">${seg.section} (${formatTime(seg.startSec)} - ${formatTime(seg.endSec)})</span>
+            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Tom ${seg.key}</span>
+          </div>
+          <div class="font-mono text-sm font-bold text-white">Acordes: ${prof.chords.join('  |  ')}</div>
+          <div class="font-mono text-xs text-slate-400">Notas do tom: ${prof.notes.join(' - ')}</div>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    /**
+     * 7. MOTOR DE ÁUDIO WEB AUDIO (Sintetizador Demo com Mudanças de Tom + Stems)
+     */
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        state.audioCtx = new Ctx();
+      }
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume();
+      }
+      return state.audioCtx;
+    }
+
+    async function createDemoBufferWithKeyChanges() {
+      const ctx = ensureAudioContext();
+      const sr = ctx.sampleRate;
+      const duration = 24.0; // 4 blocos de 6s mudando de tom: Am -> Dm7 -> F -> E7
+      const length = Math.floor(sr * duration);
+      const buffer = ctx.createBuffer(2, length, sr);
+      const L = buffer.getChannelData(0);
+      const R = buffer.getChannelData(1);
+
+      const beatSec = 60 / state.bpm;
+
+      for (let i = 0; i < length; i++) {
+        const t = i / sr;
+        const seg = SONG_SEGMENTS.find((s) => t >= s.startSec && t < s.endSec) || SONG_SEGMENTS[0];
+        const rootHz = (KEY_PROFILES[seg.key]?.hz || 220) / 2; // Oitava grave para base
+        const beatPos = (t % beatSec) / beatSec;
+
+        // Baixo e harmonia no tom do trecho atual
+        const bassEnv = Math.exp(-beatPos * 2.2);
+        const bass = 0.25 * bassEnv * Math.sin(2 * Math.PI * rootHz * t);
+        const triad = 0.10 * (
+          Math.sin(2 * Math.PI * rootHz * 2 * t) +
+          0.7 * Math.sin(2 * Math.PI * rootHz * 2.4 * t) +
+          0.7 * Math.sin(2 * Math.PI * rootHz * 3 * t)
+        );
+
+        // Bateria leve
+        const beatNum = Math.floor(t / beatSec) % 4;
+        let drums = 0;
+        if (beatNum === 0 || beatNum === 2) {
+          drums += 0.25 * Math.exp(-beatPos * 14) * Math.sin(2 * Math.PI * (55 + 80 * Math.exp(-beatPos * 25)) * t);
+        }
+        if (beatNum === 1 || beatNum === 3) {
+          drums += 0.14 * Math.exp(-beatPos * 18) * (Math.random() * 2 - 1);
+        }
+
+        const sample = bass + triad + drums;
+        L[i] = sample;
+        R[i] = sample;
+      }
+
+      return buffer;
+    }
+
+    function buildStemGraph(ctx, sourceNode, destinationNode) {
+      const gains = {};
+      const anySolo = TRACKS.some((t) => t.solo);
+
+      function addStem(id, filterFn) {
+        const tr = TRACKS.find((t) => t.id === id);
+        const audible = anySolo ? tr.solo : !tr.muted;
+        const gainNode = ctx.createGain();
+        gainNode.gain.value = audible ? tr.volume / 100 : 0;
+
+        const filtered = filterFn(sourceNode);
+        filtered.connect(gainNode);
+        gainNode.connect(destinationNode);
+        gains[id] = gainNode;
+      }
+
+      addStem('bass', (src) => {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 240;
+        src.connect(lp);
+        return lp;
+      });
+
+      addStem('vocals', (src) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1300;
+        bp.Q.value = 0.8;
+        src.connect(bp);
+        return bp;
+      });
+
+      addStem('guitar', (src) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 2100;
+        bp.Q.value = 1.0;
+        src.connect(bp);
+        return bp;
+      });
+
+      addStem('drums', (src) => {
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 3800;
+        src.connect(hp);
+        return hp;
+      });
+
+      addStem('other', (src) => {
+        const g = ctx.createGain();
+        g.gain.value = 0.5;
+        src.connect(g);
+        return g;
+      });
+
+      addStem('guide', (src) => {
+        const g = ctx.createGain();
+        g.gain.value = 0.15;
+        src.connect(g);
+        return g;
+      });
+
+      return gains;
+    }
+
+    function syncAudioGains() {
+      if (!state.audioCtx) return;
+      const now = state.audioCtx.currentTime;
+      const anySolo = TRACKS.some((t) => t.solo);
+
+      TRACKS.forEach((tr) => {
+        const node = state.stemGainNodes[tr.id];
+        if (node) {
+          const audible = anySolo ? tr.solo : !tr.muted;
+          node.gain.setTargetAtTime(audible ? tr.volume / 100 : 0, now, 0.02);
+        }
+      });
+    }
+
+    function triggerClickPulse(isDownbeat) {
+      const clickTrack = TRACKS.find((t) => t.id === 'click');
+      const anySolo = TRACKS.some((t) => t.solo);
+      const audible = anySolo ? clickTrack.solo : !clickTrack.muted;
+      if (!state.isPlaying || !audible || clickTrack.volume <= 0) return;
+
+      const ctx = ensureAudioContext();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      let freq = 880;
+      if (state.clickType === 'Cowbell') freq = 587;
+      else if (state.clickType === 'Beep') freq = 1046;
+      if (isDownbeat && state.clickAccent) freq *= 1.3;
+
+      osc.type = state.clickType === 'Cowbell' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime((clickTrack.volume / 100) * 0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    }
+
+    function startClickLoop() {
+      stopClickLoop();
+      const intervalMs = (60 / (state.bpm * state.clickSpeed)) * 1000;
+      state.clickBeat = 0;
+      triggerClickPulse(true);
+      state.clickTimer = setInterval(() => {
+        state.clickBeat = (state.clickBeat + 1) % 4;
+        triggerClickPulse(state.clickBeat === 0);
+      }, intervalMs);
+    }
+
+    function stopClickLoop() {
+      if (state.clickTimer) {
+        clearInterval(state.clickTimer);
+        state.clickTimer = null;
+      }
+    }
+
+    async function playAudio() {
+      const ctx = ensureAudioContext();
+      if (!state.audioBuffer) {
+        state.audioBuffer = await createDemoBufferWithKeyChanges();
+        document.getElementById('scrubber-total').textContent = formatTime(state.audioBuffer.duration);
+        renderColoredWaves();
+      }
+
+      if (state.sourceNode) {
+        try { state.sourceNode.stop(); state.sourceNode.disconnect(); } catch (e) {}
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = state.audioBuffer;
+      src.loop = state.isLooping;
+
+      state.stemGainNodes = buildStemGraph(ctx, src, ctx.destination);
+      src.connect(ctx.destination);
+
+      const offset = state.pauseOffset % state.audioBuffer.duration;
+      src.start(0, offset);
+
+      state.sourceNode = src;
+      state.startTime = ctx.currentTime - offset;
+      state.isPlaying = true;
+
+      updatePlayUI();
+      startClickLoop();
+
+      src.onended = () => {
+        if (state.isPlaying && !state.isLooping) {
+          stopAudio();
+        }
+      };
+    }
+
+    function pauseAudio() {
+      if (!state.isPlaying || !state.audioCtx) return;
+      state.pauseOffset = (state.audioCtx.currentTime - state.startTime) % state.audioBuffer.duration;
+      if (state.sourceNode) {
+        try { state.sourceNode.stop(); state.sourceNode.disconnect(); } catch (e) {}
+      }
+      state.isPlaying = false;
+      stopClickLoop();
+      updatePlayUI();
+    }
+
+    function stopAudio() {
+      if (state.sourceNode) {
+        try { state.sourceNode.stop(); state.sourceNode.disconnect(); } catch (e) {}
+      }
+      state.isPlaying = false;
+      state.pauseOffset = 0;
+      stopClickLoop();
+      updatePlayUI();
+      updatePlaybackPosition(0);
+    }
+
+    function seekAudio(sec) {
+      if (!state.audioBuffer) return;
+      state.pauseOffset = Math.max(0, Math.min(state.audioBuffer.duration, sec));
+      if (state.isPlaying) {
+        playAudio();
+      } else {
+        updatePlaybackPosition(state.pauseOffset);
+      }
+    }
+
+    function updatePlayUI() {
+      document.getElementById('play-svg').classList.toggle('hidden', state.isPlaying);
+      document.getElementById('pause-svg').classList.toggle('hidden', !state.isPlaying);
+    }
+
+    /**
+     * Sincroniza posição da música e verifica se houve mudança de tom no trecho atual
+     */
+    function updatePlaybackPosition(currentSec) {
+      const dur = state.audioBuffer ? state.audioBuffer.duration : 24;
+      document.getElementById('scrubber-current').textContent = formatTime(currentSec);
+      document.getElementById('scrubber-total').textContent = formatTime(dur);
+      document.getElementById('header-time').textContent = `${formatTime(currentSec)} / ${formatTime(dur)}`;
+      document.getElementById('audio-scrubber').value = Math.floor((currentSec / dur) * 1000);
+
+      // Verifica trecho/tom atual da música demo (mantém o tom atual até passar para outro tom)
+      const seg = SONG_SEGMENTS.find((s) => currentSec >= s.startSec && currentSec < s.endSec);
+      if (seg && seg.key !== state.currentKey) {
+        applyKeyChange(seg.key, seg.section, true);
+        renderMixerTracks();
+        if (state.trackViewMode === 'waves') renderColoredWaves();
+      }
+
+      if (state.activeScreen === 'studio' && state.trackViewMode === 'waves') {
+        drawColoredWaves();
+      }
+    }
+
+    /**
+     * 8. IMPORTAR MÚSICA DA GALERIA DO CELULAR
+     */
+    document.getElementById('gallery-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      try {
+        showToast(`Carregando "${file.name}" da galeria...`, 'info');
+        const ctx = ensureAudioContext();
+        const arrBuf = await file.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrBuf);
+
+        let stereo = decoded;
+        if (decoded.numberOfChannels === 1) {
+          stereo = ctx.createBuffer(2, decoded.length, decoded.sampleRate);
+          stereo.copyToChannel(decoded.getChannelData(0), 0);
+          stereo.copyToChannel(decoded.getChannelData(0), 1);
+        }
+
+        stopAudio();
+        state.audioBuffer = stereo;
+        state.songTitle = file.name.replace(/\.[^/.]+$/, '').toUpperCase();
+        document.getElementById('header-song-title').textContent = state.songTitle;
+        document.getElementById('scrubber-total').textContent = formatTime(stereo.duration);
+
+        switchScreen('studio');
+        renderColoredWaves();
+        await playAudio();
+        showToast('Áudio carregado no estúdio multitrack!', 'success');
+      } catch (err) {
+        showToast('Formato de áudio não suportado neste dispositivo.', 'error');
+      }
+    });
+
+    /**
+     * 9. EXPORTAÇÃO DO ÁUDIO EDITADO EM MP3 (lamejs com fallback WAV)
+     */
+    async function exportEditedMP3() {
+      const btnFn = document.getElementById('btn-functions-export-mp3');
+      const labelEl = document.getElementById('export-mp3-label');
+      const prevLabel = labelEl.textContent;
+      labelEl.textContent = 'Renderizando MP3...';
+      btnFn.disabled = true;
+
+      try {
+        const ctx = ensureAudioContext();
+        if (!state.audioBuffer) {
+          state.audioBuffer = await createDemoBufferWithKeyChanges();
+        }
+
+        const sr = state.audioBuffer.sampleRate;
+        const len = state.audioBuffer.length;
+        const offline = new OfflineAudioContext(2, len, sr);
+
+        const src = offline.createBufferSource();
+        src.buffer = state.audioBuffer;
+        buildStemGraph(offline, src, offline.destination);
+        src.start(0);
+
+        const rendered = await offline.startRendering();
+        const chL = rendered.getChannelData(0);
+        const chR = rendered.getChannelData(1);
+
+        let blob = null;
+        let extension = 'mp3';
+
+        if (window.lamejs && window.lamejs.Mp3Encoder) {
+          const encoder = new lamejs.Mp3Encoder(2, sr, 192);
+          const blockSize = 1152;
+          const chunks = [];
+
+          const pcmL = new Int16Array(len);
+          const pcmR = new Int16Array(len);
+          for (let i = 0; i < len; i++) {
+            pcmL[i] = Math.max(-32768, Math.min(32767, chL[i] * 32767));
+            pcmR[i] = Math.max(-32768, Math.min(32767, chR[i] * 32767));
+          }
+
+          for (let i = 0; i < len; i += blockSize) {
+            const mp3Buf = encoder.encodeBuffer(pcmL.subarray(i, i + blockSize), pcmR.subarray(i, i + blockSize));
+            if (mp3Buf.length > 0) chunks.push(mp3Buf);
+          }
+
+          const flush = encoder.flush();
+          if (flush.length > 0) chunks.push(flush);
+          blob = new Blob(chunks, { type: 'audio/mp3' });
+        } else {
+          extension = 'wav';
+          blob = renderWavBlob(rendered);
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        const safeName = state.songTitle.replace(/[^a-zA-Z0-9_-]/g, '_');
+        link.download = `${safeName}_${state.currentKey}_Editado.${extension}`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+        showToast(`Áudio editado exportado em ${extension.toUpperCase()} com sucesso!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao exportar o áudio editado.', 'error');
+      } finally {
+        labelEl.textContent = prevLabel;
+        btnFn.disabled = false;
+      }
+    }
+
+    function renderWavBlob(audioBuffer) {
+      const numCh = 2;
+      const sr = audioBuffer.sampleRate;
+      const dataLen = audioBuffer.length * numCh * 2;
+      const ab = new ArrayBuffer(44 + dataLen);
+      const view = new DataView(ab);
+
+      const writeStr = (off, s) => {
+        for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataLen, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numCh, true);
+      view.setUint32(24, sr, true);
+      view.setUint32(28, sr * numCh * 2, true);
+      view.setUint16(32, numCh * 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataLen, true);
+
+      const L = audioBuffer.getChannelData(0);
+      const R = audioBuffer.getChannelData(1);
+      let pos = 44;
+      for (let i = 0; i < audioBuffer.length; i++) {
+        view.setInt16(pos, Math.max(-1, Math.min(1, L[i])) * 32767, true);
+        pos += 2;
+        view.setInt16(pos, Math.max(-1, Math.min(1, R[i])) * 32767, true);
+        pos += 2;
+      }
+      return new Blob([ab], { type: 'audio/wav' });
+    }
+
+    /**
+     * 10. EVENTOS GERAIS E LOOP DE ATUALIZAÇÃO
+     */
+    document.querySelectorAll('.screen-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchScreen(btn.dataset.screen));
+    });
+
+    document.getElementById('btn-mode-mixer').addEventListener('click', () => setTrackViewMode('mixer'));
+    document.getElementById('btn-mode-waves').addEventListener('click', () => setTrackViewMode('waves'));
+
+    document.getElementById('header-key-badge').addEventListener('click', () => {
+      const keys = Object.keys(KEY_PROFILES);
+      const nextKey = keys[(keys.indexOf(state.currentKey) + 1) % keys.length];
+      applyKeyChange(nextKey, 'TOM MANUAL', true);
+      renderMixerTracks();
+      if (state.trackViewMode === 'waves') renderColoredWaves();
+    });
+
+    document.getElementById('btn-unmute-all').addEventListener('click', () => {
+      TRACKS.forEach((t) => { t.muted = false; });
+      renderMixerTracks();
+      syncAudioGains();
+    });
+
+    document.getElementById('btn-unsolo-all').addEventListener('click', () => {
+      TRACKS.forEach((t) => { t.solo = false; });
+      renderMixerTracks();
+      syncAudioGains();
+    });
+
+    // Transporte
+    document.getElementById('btn-transport-play').addEventListener('click', () => {
+      if (state.isPlaying) pauseAudio();
+      else playAudio();
+    });
+
+    document.getElementById('btn-transport-prev').addEventListener('click', () => seekAudio(0));
+    document.getElementById('btn-transport-next').addEventListener('click', () => {
+      const cur = state.isPlaying ? (state.audioCtx.currentTime - state.startTime) : state.pauseOffset;
+      seekAudio(cur + 4);
+    });
+
+    document.getElementById('btn-transport-loop').addEventListener('click', (e) => {
+      state.isLooping = !state.isLooping;
+      if (state.sourceNode) state.sourceNode.loop = state.isLooping;
+      e.currentTarget.classList.toggle('text-emerald-400', state.isLooping);
+      e.currentTarget.classList.toggle('text-slate-500', !state.isLooping);
+    });
+
+    document.getElementById('btn-transport-fn').addEventListener('click', () => switchScreen('functions'));
+
+    document.getElementById('audio-scrubber').addEventListener('input', (e) => {
+      if (!state.audioBuffer) return;
+      const ratio = Number(e.target.value) / 1000;
+      seekAudio(ratio * state.audioBuffer.duration);
+    });
+
+    // Exportar MP3
+    document.getElementById('btn-header-export-mp3').addEventListener('click', exportEditedMP3);
+    document.getElementById('btn-functions-export-mp3').addEventListener('click', exportEditedMP3);
+
+    // Funções de BPM, Tap Tempo, Click e Demo
+    document.getElementById('input-bpm-value').addEventListener('change', (e) => {
+      state.bpm = Math.max(45, Math.min(240, Number(e.target.value) || 107));
+      document.getElementById('header-bpm').textContent = `${state.bpm} BPM`;
+      if (state.isPlaying) startClickLoop();
+    });
+
+    let lastTapTime = 0;
+    document.getElementById('btn-tap-tempo').addEventListener('click', () => {
+      const now = Date.now();
+      if (lastTapTime > 0 && now - lastTapTime < 2200) {
+        const bpm = Math.round(60000 / (now - lastTapTime));
+        state.bpm = Math.max(45, Math.min(240, bpm));
+        document.getElementById('input-bpm-value').value = state.bpm;
+        document.getElementById('header-bpm').textContent = `${state.bpm} BPM`;
+        if (state.isPlaying) startClickLoop();
+        showToast(`BPM ajustado para ${state.bpm}`, 'info');
+      }
+      lastTapTime = now;
+    });
+
+    document.querySelectorAll('.click-type-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.clickType = btn.dataset.clickType;
+        document.querySelectorAll('.click-type-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'click-type-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 cursor-pointer'
+            : 'click-type-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-studio-bg text-slate-300 border border-studio-border cursor-pointer';
+        });
+      });
+    });
+
+    document.querySelectorAll('.click-spd-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.clickSpeed = Number(btn.dataset.clickSpd);
+        document.querySelectorAll('.click-spd-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'click-spd-btn px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-200 text-slate-950 cursor-pointer'
+            : 'click-spd-btn px-2.5 py-1 rounded-lg text-xs font-mono bg-studio-bg text-slate-300 border border-studio-border cursor-pointer';
+        });
+        if (state.isPlaying) startClickLoop();
+      });
+    });
+
+    document.getElementById('btn-toggle-accent').addEventListener('click', (e) => {
+      state.clickAccent = !state.clickAccent;
+      e.currentTarget.textContent = state.clickAccent ? 'Acento Ativo' : 'Acento Off';
+      e.currentTarget.className = state.clickAccent
+        ? 'px-3 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 cursor-pointer'
+        : 'px-3 py-1 rounded-lg text-xs font-semibold bg-studio-bg text-slate-400 border border-studio-border cursor-pointer';
+    });
+
+    document.getElementById('btn-load-demo-song').addEventListener('click', async () => {
+      stopAudio();
+      state.songTitle = 'SISTEMA CM TECH';
+      document.getElementById('header-song-title').textContent = state.songTitle;
+      state.audioBuffer = await createDemoBufferWithKeyChanges();
+      applyKeyChange('Am', 'INTRO', false);
+      renderMixerTracks();
+      renderColoredWaves();
+      switchScreen('studio');
+      await playAudio();
+      showToast('Demo carregada! O tom muda automaticamente: Am → Dm7 → F → E7.', 'success');
+    });
+
+    document.getElementById('btn-copy-chord-sheet').addEventListener('click', () => {
+      const lines = SONG_SEGMENTS.map((s) => `${s.section}: Tom ${s.key} | Acordes: ${KEY_PROFILES[s.key].chords.join(' - ')} | Notas: ${KEY_PROFILES[s.key].notes.join(', ')}`);
+      const text = `Música: ${state.songTitle}\nBPM: ${state.bpm}\n\n${lines.join('\n')}`;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Cifra e notas copiadas!', 'success');
+    });
+
+    function uiLoop() {
+      if (state.isPlaying && state.audioBuffer && state.audioCtx) {
+        const elapsed = (state.audioCtx.currentTime - state.startTime) % state.audioBuffer.duration;
+        updatePlaybackPosition(elapsed);
+      }
+      requestAnimationFrame(uiLoop);
+    }
+
+    window.addEventListener('load', () => {
+      renderKeySelectorGrid();
+      applyKeyChange('Am', 'INTRO', false);
+      renderMixerTracks();
+      renderColoredWaves();
+      requestAnimationFrame(uiLoop);
+    });
+  </script>
+</body>
+</html>
+``` 
