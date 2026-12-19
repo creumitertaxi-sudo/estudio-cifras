@@ -8,10 +8,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Multitrack PWA" />
-  <meta name="description" content="Estúdio Multitrack PWA com 6 pistas, VU meter, Loop A-B, biblioteca IndexedDB, download da galeria e exportação MP3." />
+  <meta name="description" content="Estúdio Multitrack PWA em arquivo único: 6 pistas (BS-RoFormer + HTDemucs_6s), notas agrupadas, VU meter, Loop A-B, biblioteca IndexedDB, Original e MP3." />
 
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Estúdio Multitrack PWA — Pro</title>
+  <title>Estúdio Multitrack PWA — 6 Pistas</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -81,6 +80,7 @@
 
   <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
+  <!-- MENU SUPERIOR -->
   <header class="bg-studio-surface/95 backdrop-blur-md border-b border-studio-border px-3 sm:px-5 py-2.5 shrink-0 z-30">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -100,9 +100,10 @@
             <span id="header-bpm" class="text-slate-400">107 BPM</span>
             <span class="text-slate-600">•</span>
             <span id="header-time" class="text-slate-300">0:00 / 0:24</span>
-            <button id="header-key-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-extrabold text-xs cursor-pointer">
+            <button id="header-key-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-extrabold text-xs cursor-pointer hover:bg-emerald-500/30" title="Tom atual (clique para abrir Funções & MP3)">
               <span>♪</span>
               <span id="header-active-key">Am</span>
+              <span id="header-active-scale-note" class="text-[10px] text-emerald-200/80 font-semibold">(Lá Menor)</span>
             </button>
             <span id="pwa-status-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">PWA</span>
           </div>
@@ -137,14 +138,16 @@
     </div>
   </header>
 
+  <!-- TELAS DIVIDIDAS: Faixas & Notas | Funções & MP3 | Cifra & Tons -->
   <nav class="bg-[#0c111b] border-b border-studio-border px-3 py-1.5 shrink-0 z-20">
     <div class="max-w-5xl mx-auto grid grid-cols-3 gap-1.5 bg-studio-bg p-1 rounded-xl border border-studio-border/80">
       <button data-screen="studio" class="screen-tab-btn py-2 px-2 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 cursor-pointer">🎛️ Faixas &amp; Notas</button>
-      <button data-screen="functions" class="screen-tab-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer">⚙️ Funções &amp; API</button>
+      <button data-screen="functions" class="screen-tab-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer">⚙️ Funções &amp; MP3</button>
       <button data-screen="chords" class="screen-tab-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer">🎼 Cifra &amp; Tons</button>
     </div>
   </nav>
 
+  <!-- BANNER DE ERRO / RECUPERAÇÃO -->
   <div id="error-banner" class="hidden bg-rose-950/90 border-b border-rose-500/50 px-4 py-2 text-xs text-rose-100">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
       <span id="error-banner-text">Falha ao processar áudio.</span>
@@ -152,6 +155,7 @@
     </div>
   </div>
 
+  <!-- SKELETON DE CARREGAMENTO -->
   <div id="loading-skeleton" class="hidden px-3 sm:px-5 py-4 max-w-5xl w-full mx-auto space-y-3">
     <div class="h-24 rounded-2xl skeleton"></div>
     <div class="h-16 rounded-2xl skeleton"></div>
@@ -159,9 +163,11 @@
     <div class="h-16 rounded-2xl skeleton"></div>
   </div>
 
+  <!-- CONTEÚDO PRINCIPAL -->
   <main id="main-content" class="flex-1 overflow-y-auto px-3 sm:px-5 py-3 pb-32">
     <div class="max-w-5xl mx-auto">
 
+      <!-- TELA 1: FAIXAS (6 PISTAS) + NOTAS MUSICAIS AGRUPADAS -->
       <section id="screen-studio" class="app-screen space-y-3">
         <div class="bg-studio-surface border border-studio-border rounded-2xl p-3 sm:p-4 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-studio-border/80">
@@ -213,7 +219,17 @@
         </div>
       </section>
 
+      <!-- TELA 2: FUNÇÕES & MP3 -->
       <section id="screen-functions" class="app-screen hidden space-y-4">
+        <div class="bg-gradient-to-br from-emerald-950/80 via-studio-surface to-cyan-950/60 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Exportação</span>
+            <h2 class="text-lg font-extrabold text-white mt-2">Exportar Mixagem em MP3</h2>
+            <p class="text-xs text-slate-300 mt-1">Escolha bitrate, stems incluídos e acompanhe o progresso com cancelamento.</p>
+          </div>
+          <button id="btn-functions-export-mp3" class="px-5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shrink-0 cursor-pointer">Abrir Exportação MP3</button>
+        </div>
+
         <div class="bg-studio-surface border border-studio-border rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -244,6 +260,7 @@
         </div>
       </section>
 
+      <!-- TELA 3: CIFRA & TONS -->
       <section id="screen-chords" class="app-screen hidden space-y-4">
         <div class="bg-studio-surface border border-studio-border rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
@@ -261,6 +278,7 @@
     </div>
   </main>
 
+  <!-- RODAPÉ: TRANSPORTE + AÇÕES RÁPIDAS DA SESSÃO -->
   <footer class="fixed bottom-0 left-0 right-0 bg-studio-surface/95 backdrop-blur-md border-t border-studio-border px-3 sm:px-5 py-2 shrink-0 z-30">
     <div class="max-w-5xl mx-auto">
       <div class="flex items-center gap-2.5 mb-2">
@@ -288,6 +306,7 @@
     </div>
   </footer>
 
+  <!-- MODAL: TÍTULO COMPLETO & BIBLIOTECA (IndexedDB) -->
   <div id="library-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
     <div class="bg-studio-surface border border-studio-border rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl">
       <div class="flex items-center justify-between border-b border-studio-border pb-2">
@@ -300,6 +319,7 @@
     </div>
   </div>
 
+  <!-- MODAL: EXPORTAÇÃO MP3 COM BITRATE, STEMS E PROGRESSO -->
   <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
     <div class="bg-studio-surface border border-studio-border rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl">
       <div class="flex items-center justify-between border-b border-studio-border pb-2">
@@ -339,18 +359,69 @@
   </div>
 
   <script>
-    (function registerPWA() {
+    // PWA em arquivo único (Manifest via Blob + Service Worker via Blob em HTTP/HTTPS)
+    (function initSingleFilePWA() {
       const badge = document.getElementById('pwa-status-badge');
-      if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) {
-        badge.textContent = 'HTTP req.';
-        return;
+      try {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#090d16"/><circle cx="256" cy="256" r="176" fill="#3be36d" fill-opacity="0.18"/><path d="M212 176v160l132-80z" fill="#3be36d"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;base64,' + btoa(svg);
+
+        const manifest = {
+          name: 'Estúdio Multitrack PWA',
+          short_name: 'Multitrack',
+          description: 'Estúdio Multitrack PWA com 6 pistas, notas agrupadas, VU meter e exportação MP3.',
+          start_url: './',
+          display: 'standalone',
+          orientation: 'any',
+          background_color: '#090d16',
+          theme_color: '#090d16',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'maskable' }
+          ]
+        };
+        const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const mLink = document.createElement('link');
+        mLink.rel = 'manifest';
+        mLink.href = URL.createObjectURL(mBlob);
+        document.head.appendChild(mLink);
+
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          const swCode = `
+            const CACHE = 'multitrack-single-v1';
+            self.addEventListener('install', e => {
+              e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'https://cdn.tailwindcss.com', 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js']).catch(() => {})));
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              const u = new URL(e.request.url);
+              if (u.pathname.includes('/api/separate') || u.pathname.startsWith('/stems/')) return;
+              e.respondWith(
+                caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
+                  if (res && res.status === 200 && res.type !== 'opaque') {
+                    const clone = res.clone();
+                    caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {});
+                  }
+                  return res;
+                }).catch(() => cached))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).then(() => {
+            badge.textContent = 'PWA OK';
+            badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+          }).catch(() => {
+            badge.textContent = 'SW off';
+          });
+        } else {
+          badge.textContent = 'HTTP req.';
+        }
+      } catch (_) {
+        badge.textContent = 'PWA';
       }
-      navigator.serviceWorker.register('./sw.js').then(() => {
-        badge.textContent = 'PWA OK';
-        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-      }).catch(() => {
-        badge.textContent = 'SW off';
-      });
     })();
 
     let deferredInstall = null;
@@ -452,14 +523,14 @@
     };
 
     const KEYS_DATA = {
-      'Am': { tonic: 'A', hz: '220.0 Hz', notes: ['A','B','C','D','E','F','G'], chords: ['Am','Am','Dm7','Dm7','Fmaj7','E7','Am','Am'] },
-      'C':  { tonic: 'C', hz: '261.6 Hz', notes: ['C','D','E','F','G','A','B'], chords: ['C','C','Am7','Am7','F','G7','C','C'] },
-      'G':  { tonic: 'G', hz: '196.0 Hz', notes: ['G','A','B','C','D','E','F#'], chords: ['G','G','Em7','Em7','C','D7','G','G'] },
-      'Em': { tonic: 'E', hz: '164.8 Hz', notes: ['E','F#','G','A','B','C','D'], chords: ['Em','Em','Am7','Am7','C','B7','Em','Em'] },
-      'D':  { tonic: 'D', hz: '146.8 Hz', notes: ['D','E','F#','G','A','B','C#'], chords: ['D','D','Bm7','Bm7','G','A7','D','D'] },
-      'Dm': { tonic: 'D', hz: '146.8 Hz', notes: ['D','E','F','G','A','Bb','C'], chords: ['Dm','Dm','Gm7','Gm7','Bb','A7','Dm','Dm'] },
-      'E':  { tonic: 'E', hz: '164.8 Hz', notes: ['E','F#','G#','A','B','C#','D#'], chords: ['E','E','C#m7','C#m7','A','B7','E','E'] },
-      'F':  { tonic: 'F', hz: '174.6 Hz', notes: ['F','G','A','Bb','C','D','E'], chords: ['F','F','Dm7','Dm7','Bb','C7','F','F'] }
+      'Am': { tonic: 'A', label: 'Lá Menor', hz: '220.0 Hz', notes: ['A','B','C','D','E','F','G'], chords: ['Am','Am','Dm7','Dm7','Fmaj7','E7','Am','Am'] },
+      'C':  { tonic: 'C', label: 'Dó Maior',  hz: '261.6 Hz', notes: ['C','D','E','F','G','A','B'], chords: ['C','C','Am7','Am7','F','G7','C','C'] },
+      'G':  { tonic: 'G', label: 'Sol Maior', hz: '196.0 Hz', notes: ['G','A','B','C','D','E','F#'], chords: ['G','G','Em7','Em7','C','D7','G','G'] },
+      'Em': { tonic: 'E', label: 'Mi Menor',  hz: '164.8 Hz', notes: ['E','F#','G','A','B','C','D'], chords: ['Em','Em','Am7','Am7','C','B7','Em','Em'] },
+      'D':  { tonic: 'D', label: 'Ré Maior',  hz: '146.8 Hz', notes: ['D','E','F#','G','A','B','C#'], chords: ['D','D','Bm7','Bm7','G','A7','D','D'] },
+      'Dm': { tonic: 'D', label: 'Ré Menor',  hz: '146.8 Hz', notes: ['D','E','F','G','A','Bb','C'], chords: ['Dm','Dm','Gm7','Gm7','Bb','A7','Dm','Dm'] },
+      'E':  { tonic: 'E', label: 'Mi Maior',  hz: '164.8 Hz', notes: ['E','F#','G#','A','B','C#','D#'], chords: ['E','E','C#m7','C#m7','A','B7','E','E'] },
+      'F':  { tonic: 'F', label: 'Fá Maior',  hz: '174.6 Hz', notes: ['F','G','A','Bb','C','D','E'], chords: ['F','F','Dm7','Dm7','Bb','C7','F','F'] }
     };
 
     const SIX_TRACKS = [
@@ -871,6 +942,7 @@
       state.currentKey = k;
       const info = KEYS_DATA[k];
       document.getElementById('header-active-key').textContent = k;
+      document.getElementById('header-active-scale-note').textContent = `(${info.label})`;
       document.getElementById('studio-key-pill').textContent = `Tom: ${k}`;
       document.getElementById('fn-current-key-badge').textContent = k;
       document.getElementById('grouped-tonic-note').textContent = info.tonic;
@@ -951,7 +1023,7 @@
     });
 
     const exportModal = document.getElementById('export-modal');
-    document.getElementById('btn-header-export-mp3').addEventListener('click', () => {
+    function openExportModal() {
       const checks = document.getElementById('export-stems-checks');
       checks.innerHTML = '';
       SIX_TRACKS.forEach(tr => {
@@ -961,7 +1033,9 @@
         checks.appendChild(lbl);
       });
       exportModal.classList.remove('hidden'); exportModal.classList.add('flex');
-    });
+    }
+    document.getElementById('btn-header-export-mp3').addEventListener('click', openExportModal);
+    document.getElementById('btn-functions-export-mp3').addEventListener('click', openExportModal);
     document.getElementById('btn-close-export').addEventListener('click', () => {
       state.exportCancelFlag = true;
       exportModal.classList.add('hidden'); exportModal.classList.remove('flex');
